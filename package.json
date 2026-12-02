@@ -18,7 +18,7 @@
 		"@wordpress/compose": "^8.8.0",
 		"@wordpress/data": "^10.55.0",
 		"@wordpress/element": "^8.4.0",
-		"@wordpress/env": "^11.14.0",
+		"@wordpress/env": "^12.2.0",
 		"@wordpress/escape-html": "^3.55.0",
 		"@wordpress/i18n": "^6.25.0",
 		"@wordpress/icons": "^15.3.0",
