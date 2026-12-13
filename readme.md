@@ -4,8 +4,8 @@
 - Donate link: https://notiz.blog/donate/
 - Tags: blogroll, podroll, opml, links, feeds
 - Requires at least: 6.8
-- Tested up to: 7.1
-- Stable tag: 2.3.0
+- Tested up to: 7.2
+- Stable tag: 2.4.0
 - Requires PHP: 7.4
 - License: GPL-2.0-or-later
 - License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -134,6 +134,13 @@ routes are described in the
 ## Changelog
 
 Project and support maintained on github at [pfefferle/wordpress-blockroll](https://github.com/pfefferle/wordpress-blockroll).
+
+### 2.4.0
+
+* Blogroll files are no longer served on a site that is closed, for example by a Coming Soon page or a private-site plugin. The plugin now waits for those checks before it answers. See #60.
+* On WordPress 7.2 or newer, feeds get their `<source:blogroll>` element through the new `wp_feed_namespaces` filter. On older versions of WordPress, feeds no longer carry it. See #65.
+* For developers: `Opml::render()` runs on `template_include` now, not on `template_redirect`, and `Opml::feed_namespace()` and `Opml::feed_namespace_start()` are gone.
+* Updated development dependencies.
 
 ### 2.3.0
 
