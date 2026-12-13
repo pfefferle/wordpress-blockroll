@@ -62,7 +62,7 @@ class Opml {
 		self::add_rewrite_rules();
 		// After `init`, when every plugin has added its rules.
 		\add_action( 'wp_loaded', array( self::class, 'flush_stale_rewrite_rules' ) );
-		// Last, after every gate that keeps a site or page closed, like a
+		// Last, after the gates that keep a site or page closed, like a
 		// Coming Soon or a private site.
 		\add_filter( 'template_include', array( self::class, 'render' ), PHP_INT_MAX );
 		\add_filter( 'redirect_canonical', array( self::class, 'redirect_canonical' ) );
@@ -549,10 +549,16 @@ class Opml {
 	 * @param string $template Template to load.
 	 * @return string Template to load, when there is no file to serve.
 	 */
-	public static function render( $template = '' ) {
+	public static function render( $template ) {
 		// A bare ?opml parses to an empty string, so test presence, not value.
 		$opml = \get_query_var( self::QUERY_VAR, null );
 		if ( null === $opml ) {
+			return $template;
+		}
+
+		// A gate that has printed its own page hands on an empty template,
+		// like the Coming Soon page of WooCommerce does.
+		if ( ! $template ) {
 			return $template;
 		}
 

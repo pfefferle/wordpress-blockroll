@@ -522,6 +522,20 @@ class Test_Opml extends WP_UnitTestCase {
 		$this->assertFalse( is_404() );
 	}
 
+	/**
+	 * A gate that printed its own page hands on an empty template.
+	 *
+	 * Without the check, the file would be printed after that page.
+	 */
+	public function test_render_leaves_a_handled_request_alone() {
+		$id = self::factory()->post->create( array( 'post_content' => self::BLOCK ) );
+		$this->go_to( add_query_arg( 'opml', '', get_permalink( $id ) ) );
+		ob_start();
+		$template = \Blockroll\Opml::render( '' );
+		$this->assertSame( '', ob_get_clean() );
+		$this->assertSame( '', $template );
+	}
+
 	public function test_render_runs_after_every_gate() {
 		$this->assertSame( PHP_INT_MAX, has_filter( 'template_include', array( \Blockroll\Opml::class, 'render' ) ) );
 		$this->assertFalse( has_action( 'template_redirect', array( \Blockroll\Opml::class, 'render' ) ) );
