@@ -67,9 +67,16 @@ class Opml {
 		\add_action( 'template_redirect', array( self::class, 'render' ), 9 );
 		\add_action( 'wp_head', array( self::class, 'discovery_link' ) );
 		\add_filter( 'socialspec_following', array( Following::class, 'add_to_socialspec' ) );
+		// WordPress < 7.2 has no `wp_feed_namespaces` filter.
+		$has_filter = \function_exists( 'wp_get_feed_namespaces' );
+		if ( $has_filter ) {
+			\add_filter( 'wp_feed_namespaces', array( self::class, 'feed_namespaces' ), 10, 2 );
+		}
 		foreach ( array( 'rss2', 'atom' ) as $feed ) {
-			\add_action( $feed . '_ns', array( self::class, 'feed_namespace_start' ), 1 );
-			\add_action( $feed . '_ns', array( self::class, 'feed_namespace' ), PHP_INT_MAX );
+			if ( ! $has_filter ) {
+				\add_action( $feed . '_ns', array( self::class, 'feed_namespace_start' ), 1 );
+				\add_action( $feed . '_ns', array( self::class, 'feed_namespace' ), PHP_INT_MAX );
+			}
 			\add_action( $feed . '_head', array( self::class, 'feed_blogroll' ) );
 		}
 	}
@@ -147,7 +154,29 @@ class Opml {
 	}
 
 	/**
+	 * Add the source namespace to the namespaces of a feed, unless
+	 * another plugin or theme already did.
+	 *
+	 * See https://source.scripting.com/
+	 *
+	 * @param array  $namespaces Array of namespace URIs, keyed by their prefix.
+	 * @param string $type       Type of feed.
+	 * @return array The namespaces.
+	 */
+	public static function feed_namespaces( $namespaces, $type ) {
+		$types = array( 'rss2', 'rss2-comments', 'atom', 'atom-comments' );
+
+		if ( \in_array( $type, $types, true ) && ! isset( $namespaces['source'] ) ) {
+			$namespaces['source'] = 'http://source.scripting.com/';
+		}
+
+		return $namespaces;
+	}
+
+	/**
 	 * Start buffering the namespaces other plugins and themes print.
+	 *
+	 * Only used on WordPress < 7.2, which has no `wp_feed_namespaces` filter.
 	 *
 	 * A method rather than `ob_start` itself: `do_action()` passes an empty
 	 * string to every callback, and `ob_start( '' )` is a PHP warning.
@@ -161,6 +190,8 @@ class Opml {
 	/**
 	 * Add the source namespace to a feed, unless another plugin or
 	 * theme already did.
+	 *
+	 * Only used on WordPress < 7.2, which has no `wp_feed_namespaces` filter.
 	 *
 	 * See https://source.scripting.com/
 	 */

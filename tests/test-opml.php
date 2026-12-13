@@ -468,6 +468,40 @@ class Test_Opml extends WP_UnitTestCase {
 		$this->assertStringContainsString( esc_url( \Blockroll\Opml::opml_url( get_post( $id ) ) ), $head );
 	}
 
+	public function test_feed_namespaces() {
+		foreach ( array( 'rss2', 'rss2-comments', 'atom', 'atom-comments' ) as $type ) {
+			$this->assertSame(
+				array( 'source' => 'http://source.scripting.com/' ),
+				\Blockroll\Opml::feed_namespaces( array(), $type ),
+				$type
+			);
+		}
+
+		$this->assertSame( array(), \Blockroll\Opml::feed_namespaces( array(), 'rdf' ) );
+	}
+
+	public function test_feed_namespaces_keeps_existing() {
+		$namespaces = array( 'source' => 'https://source.scripting.com/' );
+
+		$this->assertSame( $namespaces, \Blockroll\Opml::feed_namespaces( $namespaces, 'rss2' ) );
+	}
+
+	/**
+	 * The namespace is declared once by the filter of WordPress 7.2.
+	 */
+	public function test_feed_namespaces_filter() {
+		if ( ! function_exists( 'wp_get_feed_namespaces' ) ) {
+			$this->markTestSkipped( 'Needs the wp_feed_namespaces filter of WordPress 7.2.' );
+		}
+
+		$namespaces = wp_get_feed_namespaces( 'rss2' );
+		$this->assertSame( 'http://source.scripting.com/', $namespaces['source'] );
+
+		ob_start();
+		do_action( 'rss2_ns' );
+		$this->assertSame( 0, substr_count( ob_get_clean(), 'xmlns:source' ) );
+	}
+
 	public function test_feed_namespace() {
 		ob_start();
 		\Blockroll\Opml::feed_namespace_start();
@@ -490,6 +524,10 @@ class Test_Opml extends WP_UnitTestCase {
 	 * `ob_start` directly made PHP complain about an invalid callback.
 	 */
 	public function test_feed_ns_hooks_do_not_warn() {
+		if ( function_exists( 'wp_get_feed_namespaces' ) ) {
+			$this->markTestSkipped( 'The hooks are only used on WordPress < 7.2.' );
+		}
+
 		ob_start();
 		do_action( 'rss2_ns' );
 		$this->assertSame( 1, substr_count( ob_get_clean(), 'xmlns:source' ) );
