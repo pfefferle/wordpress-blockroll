@@ -76,7 +76,7 @@ Pages with a blogroll advertise their own OPML with `<link rel="blogroll">`, fol
 [Dave Winer's proposal](https://danq.me/2024/05/03/23615/), and the front page repeats
 those links. A page with several blogrolls adds one pair of links per anchored block,
 pointing at its group OPML and at `{page}#{anchor}`. The block supports the HTML anchor,
-and renders it as the `id` of its wrapper. Feeds carry the same information as `<source:blogroll>`. The directory
+and renders it as the `id` of its wrapper. On WordPress 7.2 or newer, feeds carry the same information as `<source:blogroll>`. The directory
 address is never advertised, since it is a list of OPMLs rather than a blogroll.
 
 The anchor is generated from the block name, the way the Heading block derives its
