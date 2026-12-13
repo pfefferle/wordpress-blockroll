@@ -55,9 +55,12 @@ class Opml {
 		self::add_rewrite_rules();
 		// After `init`, when every plugin has added its rules.
 		\add_action( 'wp_loaded', array( self::class, 'flush_stale_rewrite_rules' ) );
-		// Before redirect_canonical, which would send the well-known URLs to
-		// a trailing-slash version of themselves.
-		\add_action( 'template_redirect', array( self::class, 'render' ), 9 );
+		// Last, after the gates that keep a site or page closed, like a
+		// Coming Soon or a private site.
+		\add_filter( 'template_include', array( self::class, 'render' ), PHP_INT_MAX );
+		// Core would redirect or, on HEAD, exit before `template_include`.
+		\add_filter( 'redirect_canonical', array( self::class, 'unless_opml' ) );
+		\add_filter( 'exit_on_http_head', array( self::class, 'unless_opml' ) );
 		\add_action( 'wp_head', array( self::class, 'discovery_link' ) );
 		\add_filter( 'socialspec_following', array( Following::class, 'add_to_socialspec' ) );
 		// The feeds need the `wp_feed_namespaces` filter of WordPress 7.2.
@@ -525,12 +528,22 @@ class Opml {
 	 *
 	 * Without a blogroll the query var is simply ignored and the normal
 	 * page loads, just like when the plugin is disabled.
+	 *
+	 * @param string $template Template to load.
+	 * @return string Template to load, when there is no file to serve.
 	 */
-	public static function render() {
+	public static function render( $template ) {
 		// A bare ?opml parses to an empty string, so test presence, not value.
 		$opml = \get_query_var( self::QUERY_VAR, null );
 		if ( null === $opml ) {
-			return;
+			return $template;
+		}
+
+		// With an empty template core loads nothing: a gate has printed its
+		// own page, like the Coming Soon page of WooCommerce does. A gate
+		// that hands on a template file of its own is not noticed.
+		if ( ! $template ) {
+			return $template;
 		}
 
 		// A file of the whole site answers whatever page it lands on.
@@ -552,7 +565,7 @@ class Opml {
 		// fall back to, so it answers with an empty list instead.
 		if ( ! $file && ! $post ) {
 			if ( ! $posts ) {
-				return;
+				return $template;
 			}
 			$file = Directory::class;
 		}
@@ -568,6 +581,22 @@ class Opml {
 		\header( 'Content-Type: text/xml; charset=' . \get_option( 'blog_charset' ) );
 		self::for_post( $post, $anchor );
 		exit;
+	}
+
+	/**
+	 * Hand on a filtered value, or false for an opml request.
+	 *
+	 * Switches off two things core does before `template_include`: the
+	 * canonical redirect, which would send the well-known URLs and the
+	 * `.opml` page addresses to a trailing-slash version of themselves,
+	 * and the early exit on HEAD, which would end the request before the
+	 * file has sent its headers.
+	 *
+	 * @param string|bool $value The redirect URL, or whether to exit on HEAD.
+	 * @return string|bool The value, or false for an opml request.
+	 */
+	public static function unless_opml( $value ) {
+		return null === \get_query_var( self::QUERY_VAR, null ) ? $value : false;
 	}
 
 	/**
