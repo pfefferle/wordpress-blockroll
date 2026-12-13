@@ -569,6 +569,21 @@ class Test_Opml extends WP_UnitTestCase {
 		$this->set_permalink_structure( '' );
 	}
 
+	/**
+	 * Core exits on HEAD before `template_include`, so the file would
+	 * never get to send its headers.
+	 */
+	public function test_opml_requests_answer_head() {
+		$id = self::factory()->post->create( array( 'post_content' => self::BLOCK ) );
+
+		$this->go_to( add_query_arg( 'opml', '', get_permalink( $id ) ) );
+		$this->assertFalse( apply_filters( 'exit_on_http_head', true ) );
+
+		// Other requests keep the early exit.
+		$this->go_to( get_permalink( $id ) );
+		$this->assertTrue( apply_filters( 'exit_on_http_head', true ) );
+	}
+
 	public function test_singular_without_block_has_no_discovery_link() {
 		$id = self::factory()->post->create( array( 'post_content' => 'plain' ) );
 		$this->go_to( get_permalink( $id ) );

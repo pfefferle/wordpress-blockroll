@@ -58,7 +58,9 @@ class Opml {
 		// Last, after the gates that keep a site or page closed, like a
 		// Coming Soon or a private site.
 		\add_filter( 'template_include', array( self::class, 'render' ), PHP_INT_MAX );
-		\add_filter( 'redirect_canonical', array( self::class, 'redirect_canonical' ) );
+		// Core would redirect or, on HEAD, exit before `template_include`.
+		\add_filter( 'redirect_canonical', array( self::class, 'unless_opml' ) );
+		\add_filter( 'exit_on_http_head', array( self::class, 'unless_opml' ) );
 		\add_action( 'wp_head', array( self::class, 'discovery_link' ) );
 		\add_filter( 'socialspec_following', array( Following::class, 'add_to_socialspec' ) );
 		// The feeds need the `wp_feed_namespaces` filter of WordPress 7.2.
@@ -537,8 +539,9 @@ class Opml {
 			return $template;
 		}
 
-		// A gate that has printed its own page hands on an empty template,
-		// like the Coming Soon page of WooCommerce does.
+		// With an empty template core loads nothing: a gate has printed its
+		// own page, like the Coming Soon page of WooCommerce does. A gate
+		// that hands on a template file of its own is not noticed.
 		if ( ! $template ) {
 			return $template;
 		}
@@ -581,16 +584,19 @@ class Opml {
 	}
 
 	/**
-	 * Keep the canonical redirect away from opml requests.
+	 * Hand on a filtered value, or false for an opml request.
 	 *
-	 * It would send the well-known URLs and the `.opml` page addresses to
-	 * a trailing-slash version of themselves.
+	 * Switches off two things core does before `template_include`: the
+	 * canonical redirect, which would send the well-known URLs and the
+	 * `.opml` page addresses to a trailing-slash version of themselves,
+	 * and the early exit on HEAD, which would end the request before the
+	 * file has sent its headers.
 	 *
-	 * @param string|false $redirect_url The redirect URL, or false for none.
-	 * @return string|false The redirect URL, or false for an opml request.
+	 * @param string|bool $value The redirect URL, or whether to exit on HEAD.
+	 * @return string|bool The value, or false for an opml request.
 	 */
-	public static function redirect_canonical( $redirect_url ) {
-		return null === \get_query_var( self::QUERY_VAR, null ) ? $redirect_url : false;
+	public static function unless_opml( $value ) {
+		return null === \get_query_var( self::QUERY_VAR, null ) ? $value : false;
 	}
 
 	/**
