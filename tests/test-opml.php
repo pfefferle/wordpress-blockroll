@@ -502,52 +502,20 @@ class Test_Opml extends WP_UnitTestCase {
 		$this->assertSame( 0, substr_count( ob_get_clean(), 'xmlns:source' ) );
 	}
 
-	public function test_feed_namespace() {
-		ob_start();
-		\Blockroll\Opml::feed_namespace_start();
-		\Blockroll\Opml::feed_namespace();
-		$this->assertStringContainsString( 'xmlns:source="http://source.scripting.com/"', ob_get_clean() );
-	}
-
-	public function test_feed_namespace_not_duplicated() {
-		ob_start();
-		\Blockroll\Opml::feed_namespace_start();
-		echo 'xmlns:source="http://source.scripting.com/"';
-		\Blockroll\Opml::feed_namespace();
-		$this->assertSame( 1, substr_count( ob_get_clean(), 'xmlns:source' ) );
-	}
-
 	/**
-	 * The hooks run as WordPress calls them, without a PHP warning.
+	 * Without the filter of WordPress 7.2, the feeds are left alone.
 	 *
-	 * `do_action()` passes an empty string to every callback, so hooking
-	 * `ob_start` directly made PHP complain about an invalid callback.
+	 * The blogroll element would use a namespace nobody declared.
 	 */
-	public function test_feed_ns_hooks_do_not_warn() {
-		if ( function_exists( 'wp_get_feed_namespaces' ) ) {
-			$this->markTestSkipped( 'The hooks are only used on WordPress < 7.2.' );
+	public function test_feed_hooks_need_filter() {
+		$expected = function_exists( 'wp_get_feed_namespaces' );
+
+		$this->assertSame( $expected, is_int( has_filter( 'wp_feed_namespaces', array( \Blockroll\Opml::class, 'feed_namespaces' ) ) ) );
+		foreach ( array( 'rss2', 'atom' ) as $feed ) {
+			$this->assertSame( $expected, is_int( has_action( $feed . '_head', array( \Blockroll\Opml::class, 'feed_blogroll' ) ) ), $feed );
 		}
-
-		ob_start();
-		do_action( 'rss2_ns' );
-		$this->assertSame( 1, substr_count( ob_get_clean(), 'xmlns:source' ) );
 	}
 
-	/**
-	 * A buffer that is not ours is left alone.
-	 *
-	 * Without the start callback there is nothing to clean up, and
-	 * cleaning anyway would swallow another plugin's output, like a
-	 * caching plugin's feed cache.
-	 */
-	public function test_feed_namespace_keeps_foreign_buffer() {
-		ob_start();
-		echo 'not ours';
-		\Blockroll\Opml::feed_namespace();
-		$output = ob_get_clean();
-		$this->assertStringContainsString( 'not ours', $output );
-		$this->assertStringContainsString( 'xmlns:source="http://source.scripting.com/"', $output );
-	}
 
 	public function test_render_falls_through_without_blogroll() {
 		$id = self::factory()->post->create( array( 'post_content' => 'plain' ) );

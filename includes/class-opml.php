@@ -46,13 +46,6 @@ class Opml {
 	const GROUP = 'group';
 
 	/**
-	 * Output buffer level of the feed namespace buffer, 0 if not buffering.
-	 *
-	 * @var int
-	 */
-	private static $namespace_level = 0;
-
-	/**
 	 * Register the OPML output and the discovery link.
 	 *
 	 * The query vars themselves are declared with the plugin's other
@@ -67,17 +60,12 @@ class Opml {
 		\add_action( 'template_redirect', array( self::class, 'render' ), 9 );
 		\add_action( 'wp_head', array( self::class, 'discovery_link' ) );
 		\add_filter( 'socialspec_following', array( Following::class, 'add_to_socialspec' ) );
-		// WordPress < 7.2 has no `wp_feed_namespaces` filter.
-		$has_filter = \function_exists( 'wp_get_feed_namespaces' );
-		if ( $has_filter ) {
+		// The feeds need the `wp_feed_namespaces` filter of WordPress 7.2.
+		if ( \function_exists( 'wp_get_feed_namespaces' ) ) {
 			\add_filter( 'wp_feed_namespaces', array( self::class, 'feed_namespaces' ), 10, 2 );
-		}
-		foreach ( array( 'rss2', 'atom' ) as $feed ) {
-			if ( ! $has_filter ) {
-				\add_action( $feed . '_ns', array( self::class, 'feed_namespace_start' ), 1 );
-				\add_action( $feed . '_ns', array( self::class, 'feed_namespace' ), PHP_INT_MAX );
+			foreach ( array( 'rss2', 'atom' ) as $feed ) {
+				\add_action( $feed . '_head', array( self::class, 'feed_blogroll' ) );
 			}
-			\add_action( $feed . '_head', array( self::class, 'feed_blogroll' ) );
 		}
 	}
 
@@ -171,44 +159,6 @@ class Opml {
 		}
 
 		return $namespaces;
-	}
-
-	/**
-	 * Start buffering the namespaces other plugins and themes print.
-	 *
-	 * Only used on WordPress < 7.2, which has no `wp_feed_namespaces` filter.
-	 *
-	 * A method rather than `ob_start` itself: `do_action()` passes an empty
-	 * string to every callback, and `ob_start( '' )` is a PHP warning.
-	 */
-	public static function feed_namespace_start() {
-		if ( \ob_start() ) {
-			self::$namespace_level = \ob_get_level();
-		}
-	}
-
-	/**
-	 * Add the source namespace to a feed, unless another plugin or
-	 * theme already did.
-	 *
-	 * Only used on WordPress < 7.2, which has no `wp_feed_namespaces` filter.
-	 *
-	 * See https://source.scripting.com/
-	 */
-	public static function feed_namespace() {
-		$namespaces = '';
-
-		// Only close the buffer this class opened. Somebody else's buffer,
-		// a caching plugin's for example, has to stay untouched.
-		if ( self::$namespace_level && \ob_get_level() === self::$namespace_level ) {
-			$namespaces            = (string) \ob_get_clean();
-			self::$namespace_level = 0;
-		}
-
-		if ( false === \strpos( $namespaces, 'xmlns:source' ) ) {
-			$namespaces .= ' xmlns:source="http://source.scripting.com/" ';
-		}
-		echo $namespaces; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	}
 
 	/**
